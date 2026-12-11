@@ -17,8 +17,9 @@
 | 是否需要 HUTOOL | **需要，但只用它一个功能**：生成 NBT 的 SSH 补丁包（`UPDxxxxx.BIN`），把 31 端口临时打开 |
 | 是否需要升固件 | **需要。** 补丁绑定固件版本，038 版不吃，必须先升到 039/255 组合 |
 | 当前状态 | SSH 已永久开启（22 端口）；CarPlay 插件 12-04 版在车上正常用了两天 |
-| 未解决问题 | **倒车影像退出后回不到 CarPlay**，卡在「设备已连接」状态页 |
-| 下一步 | 装 12-09 新版（`CarSharing` + 长按 BACK），重点验证倒车返回 |
+| 倒车返回 | **已解决（12-11）**：改成 `applicationType="TerminalUI"`(7) 后，PDC 画面关闭时 iDrive 自动回到 CarPlay。PDC 保持期间按键不可用是原厂行为 |
+| 仍缺的 | 菜单入口。7 在主菜单没有行，入口只剩「插手机自动弹」，长按 BACK 在 7 下无效 |
+| 下一步 | 可选：编码 `REMOTE_HMI` + `TERMINALUI` 补 ConnectedDrive 入口；不补也能日常用 |
 
 ---
 
@@ -269,6 +270,44 @@ else if(st==2){ g_pdcActive=false; ... }   // 只有收到 2 才清零
 
 也就是说：**有入口的类型，返回都是错的。**
 
+### 10.1 12-11 实车验证：为什么是 7，不是 16
+
+12-09 新版默认 `CarSharing`(16)，实车测下来**倒车后永远回不来**。日志把断点写得很清楚：
+
+```
+459.587  CDS sensors.PDCStatus = '{"PDCStatus":2}'
+459.588  parking assistant off: back to Android Auto
+459.620  parking assistant off: waiting for iDrive to bring our page back
+465.673  parking assistant off: iDrive did not bring our page back within 6 s
+```
+
+`PDCStatus=2` 说明**车机上报正常**，旧版 `g_pdcActive` 卡死的 bug 在这一版已经不存在。插件也确实主动请求「把页面还给我」，是 iDrive 六秒内没响应。
+
+改 `applicationType="TerminalUI"`(7) 之后，同一场景：
+
+| 步骤 | 16（CarSharing） | 7（TerminalUI） |
+|---|---|---|
+| 挂 R | 倒车影像 | 倒车影像 |
+| 挂回 D，原地不动 | 30 秒仍停在摄像头画面 | 仍停在摄像头画面 |
+| 按 BACK / MENU | 停在「设备已连接」状态页 | 无反应 |
+| 按 MEDIA | 可进目录 | 可进目录 |
+| **D 档行驶 5–10 米** | **不回** | **自动回到 CarPlay** |
+
+**根因不是插件，是 PDC 视图的保持窗口。** 倒车影像由 iDrive 的 PDC 应用持有，叠在页面栈最上层，挂出 R 后要等车速过阈值（F 系约 10 km/h）或超时才放手。这期间按键事件被 PDC 层吃掉，BACK/MENU 按不动是原厂行为，不是故障。PDC 一放手，iDrive 会恢复「最后一个画面」——只有声明成 `TerminalUI` 的应用才算一个有画面可恢复的页面，`CarSharing` 没有页面概念，所以永远不回来。
+
+改法（改 `slot-a` 里的描述文件，`manifest` 的 `DescFile` 指向它）：
+
+```sh
+cd /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a
+cp NbtAndroidAuto.xml NbtAndroidAuto.xml.bak-carplay16
+sed 's/applicationType="CarSharing"/applicationType="TerminalUI"/' NbtAndroidAuto.xml.bak-carplay16 > NbtAndroidAuto.xml
+grep -n 'pluginApp applicationType' NbtAndroidAuto.xml
+```
+
+然后长按音量旋钮 30 秒重启 HMI。回滚就是把 `.bak-carplay16` 拷回去。
+
+**代价**：7 在主菜单没有行（作者注释原话「no entry either」），入口只剩「Open when connected」——插手机自动弹。长按 BACK 在 7 下无效。
+
 ### 11. 上游 12-09 新版：换思路，取消菜单
 
 仓库改名 `valinet/nbt-android-auto` → **`valinet/nbt-aacp`**，12-09 发布 `2026.12.09.17-4355f6bc`：
@@ -319,8 +358,9 @@ iDrive HMI 读 manifest → 按 pluginAppConnector(Etch 211) 挂载 → 按 appl
 | 31 端口不通，车机报"无法操作" | 补丁版本与固件不匹配 | 升固件到含 255 的版本，或改用 FeatureInstaller FSC 码 |
 | 车机报"USB 软件版本过旧" | 包比车机版本低 | 换 `UPD05081.bin` |
 | 菜单完全没有 | `applicationType` 对应的入口不存在 | 改 `VehicleInformation`(8) 或 `Multimedia`(1) |
-| 菜单出现了但倒车回不去 | 该应用类型的返回逻辑不对 | 换 `CarSharing`(16) / `TerminalUI`(7) |
-| 倒车后卡"设备已连接"、音乐还在 | `g_pdcActive` 未清零，画面被永久隐藏 | 同上，或临时 `rm -f /fs/ram3/nbt-aa-hidden` |
+| 菜单出现了但倒车回不去 | 该应用类型的返回逻辑不对 | 改 `TerminalUI`(7)（12-11 实车验证可回）；`CarSharing`(16) 实车回不来 |
+| 倒车后停在摄像头画面、按键没反应 | **PDC 视图仍在顶层**（原厂保持窗口），不是故障 | 行驶几米或等超时，PDC 放手后自动回；急用按 MEDIA |
+| 倒车后卡"设备已连接"、音乐还在 | iDrive 没有还页（旧版 `g_pdcActive` 未清零也会有同样表现） | 换 `TerminalUI`(7)；旧版可临时 `rm -f /fs/ram3/nbt-aa-hidden` |
 | 有画面没声音 | 6NH 无蓝牙音频流 | 先确认 `配置设备` 里有没有「音频」项；没有就是硬件配置缺失，插件解决不了 |
 | ISTA 报"主机被未授权访问" | `SYS_DEBUG=0x01` 的副作用 | 不影响使用；改回 `0x00` + store + 清码即可 |
 |  installer 报错但功能正常 | 作者已知行为 | 先 ssh 验证，别看红字就重跑 |
@@ -345,14 +385,19 @@ Test-NetConnection 169.254.199.99 -Port 22
 ### 车上排障
 
 ```sh
-cat /var/opt/hmi/data/rw/NbtAndroidAutoRT/VERSION
-ls -la /var/opt/hmi/data/rw/NbtAndroidAutoRT/logs/
+# 版本与槽位（12-09 起用 version + slot，不再有 VERSION 文件）
+cat /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot
+cat /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a/version
+# 当前生效的 applicationType
+grep -n 'pluginApp applicationType' /var/opt/hmi/data/rw/NbtAndroidAutoRT/slot-a/NbtAndroidAuto.xml
+# 日志
 tail -40 /var/opt/hmi/data/rw/NbtAndroidAutoRT/logs/nbt-aa-plugin.log
-pidin | grep -i -E "android|native_service"
-cat /fs/ram3/nbt-aa-pdc          # PDC 状态标志
-ls -la /fs/ram3/nbt-aa-hidden    # 存在=画面被藏
-rm -f /fs/ram3/nbt-aa-hidden     # 应急：强制解除隐藏
+pidin | grep -i -E "native_service|nbt_"
+# PDC 状态：挂 D 卡画面时看这个数字是不是 2
+cat /fs/ram3/nbt-aa-pdc
 ```
+
+> 这台主机的 QNX 环境被裁过：**没有 `head`**，`ps` 要换成 `pidin`，`&&` 要换成 `;`。`nbt-aa-hidden` 这个应急文件只在 12-04 版存在，12-09 起没有了。
 
 ### 重启方式
 
@@ -363,16 +408,19 @@ rm -f /fs/ram3/nbt-aa-hidden     # 应急：强制解除隐藏
 
 ---
 
-## 八、下一步待办
+## 八、当前状态与后续
 
-1. **装 12-09 新版**：ENET + 点火 ON → 运行 `NBT-Installer-2026.12.09.17-4355f6bc.exe` → 填 IP 和密码 → Install
-2. **长按音量 30 秒重启**，验证长按 BACK 能调出 CarPlay
-3. **重点测倒车**：挂 R（倒两三米）→ 挂回 D → **不按任何键** → 数 10 秒
-4. 结果分支：
-   - 自己回来 → 收工
-   - 回不去但不卡死 → 试 `TerminalUI`(7)
-   - 还是卡"设备已连接" → 需要编码 `REMOTE_HMI` / `TERMINALUI`，用 **BimmerCode 专家模式**（HU_NBT），不要装 E-Sys
-5. 顺手：车辆信息 → 运动仪表，看功率/扭矩表是否已经在（328i 通常默认有）
+**已完成（12-11）**
+
+1. 12-09 版装进 `slot-a`，版本 `2026.12.09.17-4355f6bc+CLEAN`
+2. `applicationType` 由 `CarSharing` 改为 `TerminalUI`，倒车返回实测通过
+3. 记录 PDC 保持窗口的原厂行为，不再当故障处理
+
+**还没做（都不影响日常使用）**
+
+1. **补菜单入口**：编码 `REMOTE_HMI` + `TERMINALUI`（BimmerCode 专家模式 → `HU_NBT` → `3000 HMI`），让 ConnectedDrive 出现 CarPlay 行。不补的话入口只有「插手机自动弹」。**不要装 E-Sys**，为两个参数不值得搭 30GB 破解环境。
+2. **长按 BACK 在 7 下无效**：这是应用路由决定的，不是配置漏了。想要手动入口只能走第 1 条。
+3. 顺手：车辆信息 → 运动仪表，看功率/扭矩表是否已经在（328i 通常默认有）
 
 ---
 
@@ -384,7 +432,7 @@ rm -f /fs/ram3/nbt-aa-hidden     # 应急：强制解除隐藏
 | 测试覆盖 | 上游主要在一台 2014 F07 上跑通，其他 I-Step 靠社区反馈 |
 | 保修 | 2014 年的车，早过保 |
 | 禁用命令 | **不要** 在主机上执行 `/sbin/shutdown`，有整车断电才恢复的实例 |
-| 12-09 新版 | A/B 双槽有回退保护，但仍属未完全实车验证的构建 |
+| 12-09 新版 | A/B 双槽有回退保护，但默认的 `CarSharing`(16) 在实车上倒车回不来（12-11 实测），必须手改成 `TerminalUI`(7) |
 | 盗版软件 | E-Sys 是宝马内部软件，无合法公开下载，论坛包多是破解 + 30GB psdzdata，**不建议碰** |
 
 ---
