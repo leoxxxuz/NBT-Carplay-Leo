@@ -18,8 +18,8 @@
 | 是否需要升固件 | **需要。** 补丁绑定固件版本，038 版不吃，必须先升到 039/255 组合 |
 | 当前状态 | SSH 已永久开启（22 端口）；CarPlay 插件 12-04 版在车上正常用了两天 |
 | 倒车返回 | **已解决（12-11）**：改成 `applicationType="TerminalUI"`(7) 后，PDC 画面关闭时 iDrive 自动回到 CarPlay。PDC 保持期间按键不可用是原厂行为 |
-| 仍缺的 | 菜单入口。7 在主菜单没有行，入口只剩「插手机自动弹」，长按 BACK 在 7 下无效 |
-| 下一步 | 可选：编码 `REMOTE_HMI` + `TERMINALUI` 补 ConnectedDrive 入口；不补也能日常用 |
+| 入口 | **多媒体 → Apple CarPlay**（列表第 3 项，在「音乐收藏」与「外部设备」之间）。插件注册为音源（f6），所以不占主菜单也有入口，插手机时也会自动弹 |
+| 下一步 | 无。编码 `REMOTE_HMI`/`TERMINALUI` 不需要了 |
 
 ---
 
@@ -306,18 +306,20 @@ grep -n 'pluginApp applicationType' NbtAndroidAuto.xml
 
 然后长按音量旋钮 30 秒重启 HMI。回滚就是把 `.bak-carplay16` 拷回去。
 
-**代价**：7 在主菜单没有行（作者注释原话「no entry either」），入口只剩「Open when connected」——插手机自动弹。长按 BACK 在 7 下无效。
+**入口在哪**：7 不会出现在主菜单里，但也不需要。插件把自己注册成一个音源（`f6`），iDrive 就把它列进 **多媒体** 菜单——实测位置是 `CD/DVD → 音乐收藏 → **Apple CarPlay** → 外部设备 → 音色`，选中的那一项前面带 ✓。插手机时也会自动弹出，两种进法都行。
+
+> 作者注释里「no menu entry anywhere」是 12-06 写的，当时还没走音源注册这条路。12-09 版改了注册方式，注释没同步更新，所以别被那句注释误导——**这台车 12-11 实测，这条注释已经过时**。
 
 ### 11. 上游 12-09 新版：换思路，取消菜单
 
 仓库改名 `valinet/nbt-android-auto` → **`valinet/nbt-aacp`**，12-09 发布 `2026.12.09.17-4355f6bc`：
 
 - `applicationType="CarSharing"`（应用 16，车上没有原厂应用占用，不抢页面栈）
-- **没有菜单项**，任何 iDrive 页面**长按 BACK** 打开
+- **主菜单没有项**，作者设计是长按 BACK 打开——**实车在 7 下无效**（见 10.1），实际入口在 **多媒体 → Apple CarPlay**
 - A/B 双槽：新版装到空闲槽，起不来 2 分钟自动退回旧槽
 - 修复无线配对、音量弹窗、6WA 仪表导航、干净关机
 
-**风险**：XML 注释里作者自己写着 `for application 16 that is still to be tried in the car` —— `CarSharing` 的倒车返回行为**没在实车验证过**。
+**风险已被证实**：XML 注释里作者自己写着 `for application 16 that is still to be tried in the car`。12-11 实车验证的结论是**不行**——16 的倒车返回永远等不到 iDrive 还页，已改用 7（见 10.1）。
 
 ---
 
@@ -418,8 +420,8 @@ cat /fs/ram3/nbt-aa-pdc
 
 **还没做（都不影响日常使用）**
 
-1. **补菜单入口**：编码 `REMOTE_HMI` + `TERMINALUI`（BimmerCode 专家模式 → `HU_NBT` → `3000 HMI`），让 ConnectedDrive 出现 CarPlay 行。不补的话入口只有「插手机自动弹」。**不要装 E-Sys**，为两个参数不值得搭 30GB 破解环境。
-2. **长按 BACK 在 7 下无效**：这是应用路由决定的，不是配置漏了。想要手动入口只能走第 1 条。
+1. ~~补菜单入口~~ **不需要了。** 入口在 多媒体 → Apple CarPlay，由音源注册提供，与 `applicationType` 无关。原先计划的 `REMOTE_HMI` + `TERMINALUI` 编码可以放弃——它为的是让 ConnectedDrive 出现行，而多媒体这条路已经够用。
+2. **长按 BACK 在 7 下无效**：这是应用路由决定的，不是配置漏了。也没必要修，多媒体入口两步就到。
 3. 顺手：车辆信息 → 运动仪表，看功率/扭矩表是否已经在（328i 通常默认有）
 
 ---
