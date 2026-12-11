@@ -397,13 +397,13 @@ rm -f /fs/ram3/nbt-aa-hidden     # 应急：强制解除隐藏
 
 | 项目 | 作者 | 地址 | 许可证 | 本文的用途 |
 |---|---|---|---|---|
-| `nbt-aacp`（原名 `nbt-android-auto`） | valinet | https://github.com/valinet/nbt-aacp | **GPL-3.0** | 唯一在实车上使用的插件与安装器来源；`docs/PARKING-RETURN.md`、`docs/SSH-ACCESS-SERIAL.md` 为本文档第五、六、十节提供依据 |
+| `nbt-aacp`（原名 `nbt-android-auto`） | valinet | https://github.com/valinet/nbt-aacp | **GPL-3.0** | 唯一在实车上使用的插件与安装器来源；其 `docs/PARKING-RETURN.md` 是第四节第 10 条「倒车回不去」的判断依据，`docs/SSH-ACCESS-SERIAL.md` 是串口兜底方案的来源 |
 | `nbt-android-auto`（同名分支） | JayJay3071 | https://github.com/JayJay3071/nbt-android-auto | 见仓库 | 交叉比对代码差异，**未在车上使用** |
 | BMW ISTA / ISTA-P 派生的 NBT SWIP 更新机制 | 宝马官方 | — | 宝马版权 | 第三、五节对补丁包结构的分析，属于对已获取文件的静态阅读，未分发 |
 
 ### 引用与再发布边界
 
-1. **代码**：本文档与仓库内**不含**上游任何源码、二进制或补丁。`05_源码快照\nbt-valinet` 是本地 clone，已被 `.gitignore` 排除，不入库。要看代码请直接 clone 上游。
+1. **代码**：本文档与仓库内**不含**上游任何源码、二进制或补丁。`05_源码快照 / nbt-valinet` 是本地 clone，已被 `.gitignore` 排除，不入库。要看代码请直接 clone 上游。
 2. **插件与安装器**：`04_CarPlay插件安装器\` 下的 exe 由 valinet 构建并发布在 GitHub Releases，本项目只记录版本号与 SHA256 用于校验，不入库、不转存、不提供下载。
 3. **固件**：`UPD05081.bin` 为宝马版权文件，来源为宝马官方 CDN。本文只给出 URL 与哈希，不入库。
 4. **HUTOOL**：付费流通软件，来源为「宝马汇」渠道，本文只描述其 `Patching → NBT SSH` 功能的输入输出，不提供程序本体。
