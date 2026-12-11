@@ -57,9 +57,7 @@ BMW-NBT-CarPlay\
 │   └─ UPD05074.bin.bak          网盘版，车机拒收（"版本过旧"）
 ├─ 02_SSH解锁补丁\
 │   └─ UPD12345.BIN              HUTOOL 生成，改过名的 NBT SWIP 补丁
-├─ 03_HUTOOL\
-│   ├─ HUTools+2.6+PRE+[宝马汇]\ 解压后的程序目录
-│   └─ HUTools+2.6+PRE+[...].rar 原始压缩包（解压密码 bmwhuiju）
+├─ 03_HUTOOL\                    不入库，本地保留（付费软件，不公开、不转存、不给渠道）
 ├─ 04_CarPlay插件安装器\
 │   ├─ NBT-Installer-2026.12.09.17-4355f6bc.exe   ★当前推荐
 │   ├─ _旧版本\NBT-AndroidAuto-Installer-2026.12.04.13-fbab094a.exe  车上在用
@@ -90,6 +88,8 @@ BMW-NBT-CarPlay\
 3. **没用**：别人要固件应该自己从 CDN 拿，从别人仓库拖一个来源不明的 bin 才是最危险的做法
 
 仓库里只放 `00_说明文档\` + `README.md` + `.gitignore`。所有二进制留在本地。
+
+> **HUTOOL 单独说一下**：它是这次唯一用到的付费软件，所以处理得更严——目录不入库、压缩包不入库、解压密码和获取渠道**一律不写进文档**。本文只描述它「输入一个 NBT 固件版本、输出一个 `UPDxxxxx.BIN` 补丁包」这件事，等于说明了它干了什么，但没有、也不会提供怎么拿到它。
 
 ---
 
@@ -456,7 +456,7 @@ cat /fs/ram3/nbt-aa-pdc
 1. **代码**：本文档与仓库内**不含**上游任何源码、二进制或补丁。`05_源码快照 / nbt-valinet` 是本地 clone，已被 `.gitignore` 排除，不入库。要看代码请直接 clone 上游。
 2. **插件与安装器**：`04_CarPlay插件安装器\` 下的 exe 由 valinet 构建并发布在 GitHub Releases，本项目只记录版本号与 SHA256 用于校验，不入库、不转存、不提供下载。
 3. **固件**：`UPD05081.bin` 为宝马版权文件，来源为宝马官方 CDN。本文只给出 URL 与哈希，不入库。
-4. **HUTOOL**：付费流通软件，来源为「宝马汇」渠道，本文只描述其 `Patching → NBT SSH` 功能的输入输出，不提供程序本体。
+4. **HUTOOL**：付费流通软件，**不入库、不转存、不给出获取渠道**。本文只描述其 `Patching → NBT SSH` 功能的输入与输出（生成了一个什么包、包里有什么），不提供程序本体。需要它请自行解决授权来源。
 5. **本文档文字与图片**：由我整理，采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh)。转载需署名、非商业、同协议共享。
 
 ### 如果上游作者认为越界
