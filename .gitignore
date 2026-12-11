@@ -1,0 +1,23 @@
+# ===== 不入库：二进制 / 版权文件 / 大体积 =====
+01_车机固件/
+02_SSH解锁补丁/
+03_HUTOOL/
+04_CarPlay插件安装器/
+05_源码快照/
+06_日志备份/
+07_社媒图文/
+
+# 按扩展名兜底
+*.bin
+*.BIN
+*.exe
+*.rar
+*.zip
+*.7z
+*.log
+*.txt.bak
+
+# 系统垃圾
+Thumbs.db
+desktop.ini
+.DS_Store
